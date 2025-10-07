@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>四人麻將（單機版含花牌）</title>
+<style>
+/* 視覺優化後的 CSS (已將左右兩側的手牌設為垂直) */
+:root {
+  --table-bg: #1fc768; /* 更深的墨綠色桌面 */
+  --panel: #fcfcfc;    /* 淺色面板 */
+  --tile-w: 45px;       /* 牌寬微調 */
+  --tile-h: 50px;       /* 牌高縮短 */
+  --tile-color: #fcfcfc; /* 牌面顏色 */
+}
+
+body {
+  font-family: 'Segoe UI', Roboto, 'Noto Sans TC', Arial, sans-serif;
+  margin: 0;
+  background: var(--table-bg);
+  color: #fff;
+}
+
+.screen {
+  display: none;
+  height: 100vh;
+  width: 100vw;
+  align-items: center;
+  justify-content: center;
+}
+
+.visible {
+  display: flex;
+}
+
+#lobby {
+  flex-direction: column;
+  gap: 12px;
+}
+
+.card {
+  background: var(--panel);
+  color: #000000;
+  padding: 20px;
+  border-radius: 16px; /* 更圓潤的卡片 */
+  min-width: 300px;
+  text-align: center;
+  box-shadow: 0 8px 15px rgba(0, 0, 0, 0.726); /* 卡片陰影 */
+}
+
+.row {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+
+input, button, select {
+  padding: 10px 15px;
+  border-radius: 8px;
+  border: none;
+  font-size: 16px;
+  transition: all 0.2s;
+}
+
+button {
+  cursor: pointer;
+  background: #3498db; /* 藍色按鈕 */
+  color: white;
+  font-weight: 600;
+}
+
+button:hover {
+  background: #2980b9;
+  transform: translateY(-1px);
+}
+
+/* 遊戲桌面的質感提升 */
+#table {
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 20px;
+}
+
+.table-area {
+  background: linear-gradient(145deg, #055f2b, #033f1a); /* 深綠色漸層 */
+  padding: 20px;
+  border-radius: 20px; /* 大圓角 */
+  box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.5); /* 內陰影模擬布面 */
+  display: grid;
+  grid-template-columns: 1fr 650px 1fr; /* 中間區域略寬 */
+  grid-template-rows: 1fr 320px 1fr;
+  gap: 10px;
+}
+
+.seat {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column; /* 讓名字和手牌垂直排列 */
+}
+
+/* 預設手牌是水平排列 (適用於 bottom 和 top) */
+.seat .hand {
+  display: flex;
+  flex-direction: row;
+  gap: 4px; /* 牌間距略小 */
+}
+
+/* 針對左邊座位 (seat-left) 和右邊座位 (seat-right) 進行調整 */
+#seat-left .hand,
+#seat-right .hand {
+  flex-direction: column; /* 將手牌改成垂直排列 */
+  gap: 3px; /* 垂直間距可以更小一點 */
+  margin-top: 0;
+}
+
+/* 麻將牌樣式 - 核心美化 */
+.tile {
+  width: var(--tile-w);
+  height: var(--tile-h);
+  background: var(--tile-color); /* 牌面基底色 */
+  border-radius: 8px;
+  box-shadow: 
+    0 4px 0 rgba(0, 0, 0, 0.3), /* 底部陰影模擬厚度 */
+    inset 0 0 4px rgba(255, 255, 255, 0.6); /* 內側亮光 */
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900; /* 更粗的字體 */
+  font-size: 25px;
+  color: #111;
+  text-shadow: 0 1px 1px rgba(255, 255, 255, 0.8);
+}
+
+/* 針對左右兩側座位的手牌進行旋轉，讓牌面文字朝內 */
+#seat-left .tile {
+  transform: rotate(90deg);
+}
+#seat-right .tile {
+  transform: rotate(-90deg);
+}
+/* 讓頂部座位的牌旋轉 180 度 */
+#seat-top .tile {
+  transform: rotate(180deg);
+}
+
+.tile.small {
+  width: 45px;
+  height: 60px;
+  font-size: 16px; /* 棄牌字體大小 */
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.2); /* 棄牌陰影略小 */
+  transform: none !important; /* 棄牌不旋轉 */
+}
+
+.face-down {
+  background: linear-gradient(135deg, #8af578, #41b208); /* 牌背漸層 */
+  color: transparent;
+  box-shadow: 
+    0 4px 0 rgba(0, 0, 0, 0.5), /* 牌背底部陰影 */
+    inset 0 0 6px rgba(255, 255, 255, 0.1); /* 牌背內陰影 */
+}
+
+.controls {
+  margin-top: 15px;
+  display: flex;
+  gap: 10px;
+}
+
+.log {
+  max-height: 150px;
+  overflow-y: auto; /* 確保內容能捲動 */
+  background: rgba(0, 0, 0, 0.2);
+  padding: 10px;
+  border-radius: 10px;
+  width: 600px;
+  margin-top: 12px;
+  font-size: 15px;
+}
+
+.log div {
+    border-bottom: 1px dotted rgba(255, 255, 255, 0.1);
+    padding: 2px 0;
+}
+
+.wrapper {
+  width: 1000px;
+  height: 1000px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+</style>
+</head>
+<body>
+<div id="lobby" class="screen visible">
+  <div class="card">
+    <h2>四人麻將（單機版含花牌）</h2>
+    <div style="margin-bottom:8px">暱稱：<input id="nick" placeholder="你的名稱（例如：小明）"/></div>
+    <div class="row">
+      <button id="startLocalBtn">開始單機遊戲</button>
+    </div>
+    <p style="font-size:13px;color:#444;margin-top:10px">此版本為單機模擬 4 人麻將，包含花牌。</p>
+  </div>
+</div>
+<div id="game" class="screen">
+  <div class="wrapper">
+    <div id="table" class="card table-area" style="width:100%;height:100%;background:transparent;color:#fff">
+      <div id="seat-top" class="seat" style="grid-column:2;grid-row:1"></div>
+      <div id="seat-left" class="seat" style="grid-column:1;grid-row:2"></div>
+      <div id="seat-right" class="seat" style="grid-column:3;grid-row:2"></div>
+      <div id="seat-bottom" class="seat" style="grid-column:2;grid-row:3"></div>
+      <div class="center" style="grid-column:2;grid-row:2">
+        <div id="wall" style="display:flex;gap:8px;align-items:center;justify-content:center;margin-bottom:8px">
+          <div id="deckCount" style="font-size:14px">牌山：0</div>
+        </div>
+        <div id="discards" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center"></div>
+        <div class="controls">
+          <button id="drawBtn">摸牌</button>
+          <button id="discardBtn">出牌</button>
+          <button id="leaveBtn">離開房間</button>
+        </div>
+        <div class="log" id="log"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+const seatOrder=['bottom','right','top','left'];
+let players=[];
+let hands={bottom:[],right:[],top:[],left:[]};
+let wall=[];
+let turn=0;
+let _discards=[];
+
+function buildTiles(){
+  const tiles=[];
+  const suits=['萬','筒','條'];
+  suits.forEach(s=>{for(let i=1;i<=9;i++) for(let c=0;c<4;c++) tiles.push({code:i+s,type:'suit'})});
+  ['東','南','西','北'].forEach(w=>{for(let i=0;i<4;i++) tiles.push({code:w,type:'wind'})});
+  ['中','發','白'].forEach(d=>{for(let i=0;i<4;i++) tiles.push({code:d,type:'dragon'})});
+  ['春','夏','秋','冬','梅','蘭','竹','菊'].forEach(f=>tiles.push({code:f,type:'flower'}));
+  return tiles;
+}
+
+function shuffle(arr){for(let i=arr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];}}
+function log(msg){const p=document.createElement('div');p.textContent=msg;document.getElementById('log').appendChild(p);document.getElementById('log').scrollTop=document.getElementById('log').scrollHeight;}
+
+// 優化後的 renderSeat 函式 (已加入牌面顏色和排序)
+function renderSeat(seat){
+  const el=document.getElementById('seat-'+seat);
+  el.innerHTML='';
+  
+  const player=players.find(p=>p.seat===seat);
+  const name=document.createElement('div');
+  name.style.marginBottom='10px';
+  name.textContent=player?player.nick + (seat==seatOrder[turn] ? ' (✓ 摸牌)' : '') : '空位'; // 標示輪到誰
+  name.style.fontWeight = seat==seatOrder[turn] ? 'bold' : 'normal';
+  el.appendChild(name);
+  
+  const handWrap=document.createElement('div');
+  handWrap.className='hand';
+  const arr=hands[seat]||[];
+  const isSelf=seat==='bottom';
+
+  // 排序手牌，讓視覺更清晰
+  arr.sort((a, b) => {
+    // 簡單的排序邏輯：花牌在最後，萬筒條字牌按code排序
+    if (a.type === 'flower') return 1;
+    if (b.type === 'flower') return -1;
+    if (a.code < b.code) return -1;
+    if (a.code > b.code) return 1;
+    return 0;
+  });
+
+  arr.forEach(tObj=>{
+    const t=document.createElement('div');
+    t.className='tile' + (isSelf ? '' : ' face-down');
+    
+    // 根據牌型加入顏色
+    if (isSelf) {
+      t.textContent=tObj.code;
+      if (tObj.type === 'wind' || tObj.type === 'dragon' || tObj.type === 'flower') {
+        t.style.color = 'red'; // 風牌、三元牌、花牌使用紅色
+      } else if (tObj.code.includes('筒') || tObj.code.includes('條')) {
+        t.style.color = '#006400'; // 筒子、條子使用深綠色
+      }
+    } else {
+      t.textContent='';
+    }
+
+    handWrap.appendChild(t);
+  });
+  el.appendChild(handWrap);
+}
+
+// 優化後的 renderTable 函式 (已加入棄牌顏色)
+function renderTable(){
+  seatOrder.forEach(s=>renderSeat(s));
+  document.getElementById('deckCount').textContent='牌山：'+wall.length;
+  const discardsEl=document.getElementById('discards');
+  discardsEl.innerHTML='';
+  _discards.forEach(d=>{
+    const t=document.createElement('div');
+    t.className='tile small';
+    t.textContent=d.code;
+    
+    // 棄牌顏色處理
+    if (d.type === 'wind' || d.type === 'dragon' || d.type === 'flower') {
+      t.style.color = 'red';
+    } else if (d.code.includes('筒') || d.code.includes('條')) {
+      t.style.color = '#006400';
+    }
+
+    discardsEl.appendChild(t);
+  });
+}
+
+
+function dealLocal(){
+  const tiles=buildTiles();shuffle(tiles);wall=tiles.slice();
+  seatOrder.forEach(s=>hands[s]=[]);
+  for(let i=0;i<13;i++) seatOrder.forEach(s=>hands[s].push(wall.pop()));
+  hands.bottom.push(wall.pop());
+  _discards=[];
+  renderTable();
+  log('遊戲開始，已發牌（含花牌）');
+}
+
+function drawTile(){const s=seatOrder[turn];const tile=wall.pop();hands[s].push(tile);log(`${s} 摸到 ${tile.code}`);renderTable();}
+
+// 優化後的 discardTile 函式 (確保正確移除牌)
+function discardTile(){
+  const s=seatOrder[turn];
+  
+  // 這裡簡單地打最後一張，如果要讓玩家選擇，需要更多複雜的互動邏輯
+  const discardIndex = hands[s].length - 1;
+  
+  if (discardIndex < 0) {
+    log(`${s} 手牌為空，無法出牌。`);
+    return;
+  }
+  
+  // 使用 splice 移除手牌並取得被移除的牌
+  const tile=hands[s].splice(discardIndex, 1)[0]; 
+  
+  _discards.push(tile);
+  log(`${s} 出 ${tile.code}`);
+  
+  turn=(turn+1)%4;
+  renderTable();
+}
+
+
+document.getElementById('startLocalBtn').addEventListener('click',()=>{
+  const nick=document.getElementById('nick').value||'玩家';
+  players=[{id:'p1',nick,nick,seat:'bottom'},{id:'p2',nick:'電腦A',seat:'right'},{id:'p3',nick:'電腦B',seat:'top'},{id:'p4',nick:'電腦C',seat:'left'}];
+  document.getElementById('lobby').classList.remove('visible');
+  document.getElementById('game').classList.add('visible');
+  dealLocal();
+});
+document.getElementById('drawBtn').addEventListener('click',drawTile);
+document.getElementById('discardBtn').addEventListener('click',discardTile);
+document.getElementById('leaveBtn').addEventListener('click',()=>{location.reload();});
+renderTable();
+</script>
+</body>
+</html>
